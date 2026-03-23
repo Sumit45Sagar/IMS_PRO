@@ -14,4 +14,26 @@ contextBridge.exposeInMainWorld("api", {
   restoreDB: () => ipcRenderer.invoke("restore-db"),
   addCustomer: (data) => ipcRenderer.invoke("add-customer", data),
   getCustomers: () => ipcRenderer.invoke("get-customers"),
+  createPurchase: (data) => ipcRenderer.invoke("create-purchase", data),
+  addRawMaterial: (data) => ipcRenderer.invoke("add-raw-material", data),
+  getRawMaterials: () => ipcRenderer.invoke("get-raw-materials"),
+  createRawPurchase: (data) => ipcRenderer.invoke("create-raw-purchase", data),
+  updateRawMaterial: (data) => ipcRenderer.invoke("update-raw-material", data),
+  deleteRawMaterial: (id) => ipcRenderer.invoke("delete-raw-material", id),
+  getRawPurchases: () => ipcRenderer.invoke("get-raw-purchases"),
+  getRawPurchaseItems: (purchaseId) =>
+    ipcRenderer.invoke("get-raw-purchase-items", purchaseId),
+  updateRawPurchaseItem: (data) =>
+    ipcRenderer.invoke("update-raw-purchase-item", data),
+  deleteRawPurchase: (purchaseId) =>
+    ipcRenderer.invoke("delete-raw-purchase", purchaseId),
+  exportRawPurchasesCsv: (data) =>
+    ipcRenderer.invoke("export-raw-purchases-csv", data),
+  exportRawPurchasesPdf: (data) =>
+    ipcRenderer.invoke("export-raw-purchases-pdf", data),
+  exportRawPurchasesXlsx: (data) =>
+    ipcRenderer.invoke("export-raw-purchases-xlsx", data),
+  exportSalesCsv: (data) => ipcRenderer.invoke("export-sales-csv", data),
+  exportSalesPdf: (data) => ipcRenderer.invoke("export-sales-pdf", data),
+  exportSalesXlsx: (data) => ipcRenderer.invoke("export-sales-xlsx", data),
 });

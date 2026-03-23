@@ -14,6 +14,7 @@ import {
 function Dashboard() {
   const [data, setData] = useState({
     revenue: 0,
+    baseRevenue: 0,
     totalProducts: 0,
     lowStock: [],
     recentSales: [],
@@ -42,9 +43,21 @@ function Dashboard() {
 
       <div className="kpi-grid">
         <div className="card">
+          <p className="kpi-title">Net Sales (Pre-GST)</p>
+          <h2 className="kpi-value">₹{Number(data.baseRevenue || 0).toFixed(2)}</h2>
+          <p className="kpi-hint">Taxable value before GST</p>
+        </div>
+
+        <div className="card">
           <p className="kpi-title">Total Revenue</p>
-          <h2 className="kpi-value">₹{data.revenue}</h2>
-          <p className="kpi-hint">All recorded sales</p>
+          <h2 className="kpi-value">₹{Number(data.revenue || 0).toFixed(2)}</h2>
+          <p className="kpi-hint">All recorded sales (GST inclusive)</p>
+        </div>
+
+        <div className="card">
+          <p className="kpi-title">GST Collected</p>
+          <h2 className="kpi-value">₹{Number(data.taxCollected || 0).toFixed(2)}</h2>
+          <p className="kpi-hint">CGST + SGST on sales</p>
         </div>
 
         <div className="card">
@@ -109,13 +122,15 @@ function Dashboard() {
               <tr>
                 <th>Invoice</th>
                 <th>Customer</th>
+                <th>Base (₹)</th>
+                <th>GST (₹)</th>
                 <th>Total</th>
               </tr>
             </thead>
             <tbody>
               {data.recentSales.length === 0 ? (
                 <tr>
-                  <td colSpan="3" className="empty">
+                  <td colSpan="5" className="empty">
                     No recent sales
                   </td>
                 </tr>
@@ -124,7 +139,9 @@ function Dashboard() {
                   <tr key={s.id}>
                     <td>INV-{s.id}</td>
                     <td>{s.customer || "Walk-in"}</td>
-                    <td>₹{s.total}</td>
+                    <td>₹{Number(s.base_total || 0).toFixed(2)}</td>
+                    <td>₹{Number(s.gst_total || 0).toFixed(2)}</td>
+                    <td>₹{Number(s.total || 0).toFixed(2)}</td>
                   </tr>
                 ))
               )}

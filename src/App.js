@@ -1,4 +1,5 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+// import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { HashRouter, Routes, Route, Navigate } from "react-router-dom";
 import Layout from "./components/Layout";
 
 import Login from "./pages/Login";
@@ -6,8 +7,10 @@ import Dashboard from "./pages/Dashboard";
 import Products from "./pages/Products";
 import Sales from "./pages/Sales";
 import Reports from "./pages/Reports";
+import PurchaseReports from "./pages/PurchaseReports";
 import Settings from "./pages/Settings";
 import Customers from "./pages/Customers";
+import Purchase from "./pages/Purchase";
 
 function PrivateRoute({ children }) {
   const isAuth = localStorage.getItem("auth") === "true";
@@ -19,7 +22,7 @@ function App() {
   const isAuth = localStorage.getItem("auth") === "true";
 
   return (
-    <BrowserRouter>
+    <HashRouter>
       <Layout>
         <Routes>
           <Route
@@ -64,6 +67,15 @@ function App() {
           />
 
           <Route
+            path="/purchase-reports"
+            element={
+              <PrivateRoute>
+                <PurchaseReports />
+              </PrivateRoute>
+            }
+          />
+
+          <Route
             path="/settings"
             element={
               <PrivateRoute>
@@ -80,9 +92,18 @@ function App() {
             </PrivateRoute>
           }
         />
-        </Routes>        
+        <Route
+          path="/purchase"
+          element={
+            <PrivateRoute>
+              <Purchase />
+            </PrivateRoute>
+          }
+        />
+        </Routes> 
+               
       </Layout>
-    </BrowserRouter>
+    </HashRouter>
   );
 }
 

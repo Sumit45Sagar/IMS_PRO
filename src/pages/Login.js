@@ -24,7 +24,7 @@ return (
   <div className="login-shell">
     <div className="card login-card">
       <p className="eyebrow">Welcome Back</p>
-      <h2 className="login-title">Inventory Management System</h2>
+      <h2 className="login-title">Shree Krishna Enterprises</h2>
       <p className="login-sub">Sign in to manage stock, invoices, and customer activity.</p>
 
       <div className="form-grid" style={{ gridTemplateColumns: "1fr" }}>

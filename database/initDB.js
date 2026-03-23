@@ -1,5 +1,23 @@
 const db = require("./db");
 
+function ensureColumn(table, column, definition) {
+  db.all(`PRAGMA table_info(${table})`, [], (err, rows) => {
+    if (err) {
+      console.error(`Failed to inspect ${table} schema:`, err.message);
+      return;
+    }
+
+    const hasColumn = rows.some((r) => r.name === column);
+    if (hasColumn) return;
+
+    db.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`, (alterErr) => {
+      if (alterErr) {
+        console.error(`Failed to add ${column} to ${table}:`, alterErr.message);
+      }
+    });
+  });
+}
+
 function initDB() {
   db.serialize(() => {
     // Products Table
@@ -55,6 +73,69 @@ function initDB() {
     FOREIGN KEY(sale_id) REFERENCES sales(id)
   )
 `);
+
+  db.run(`
+  CREATE TABLE IF NOT EXISTS purchases (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    supplier_name TEXT,
+    invoice_no TEXT,
+    date DATETIME DEFAULT CURRENT_TIMESTAMP
+  )
+`);
+
+db.run(`
+  CREATE TABLE IF NOT EXISTS purchase_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    purchase_id INTEGER,
+    product_id INTEGER,
+    quantity INTEGER,
+    price REAL,
+    gst_rate INTEGER,
+    total REAL,
+    FOREIGN KEY(purchase_id) REFERENCES purchases(id)
+  )
+`);
+
+    db.run(`
+  CREATE TABLE IF NOT EXISTS raw_materials (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    category TEXT,
+    unit TEXT,
+    quantity REAL DEFAULT 0,
+    gst_rate REAL DEFAULT 0
+  )
+`);
+
+    db.run(`
+  CREATE TABLE IF NOT EXISTS raw_purchases (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    supplier_name TEXT,
+    invoice_no TEXT,
+    date DATETIME DEFAULT CURRENT_TIMESTAMP
+  )
+`);
+
+    db.run(`
+  CREATE TABLE IF NOT EXISTS raw_purchase_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    raw_purchase_id INTEGER,
+    material_id INTEGER,
+    quantity REAL,
+    price REAL,
+    gst_rate REAL,
+    total REAL,
+    FOREIGN KEY(raw_purchase_id) REFERENCES raw_purchases(id),
+    FOREIGN KEY(material_id) REFERENCES raw_materials(id)
+  )
+`);
+
+    // Backward-compatible migration: store tax snapshot per sold item.
+    ensureColumn("sale_items", "gst_rate", "REAL DEFAULT 0");
+    ensureColumn("sale_items", "gst_amount", "REAL DEFAULT 0");
+    ensureColumn("sale_items", "cgst", "REAL DEFAULT 0");
+    ensureColumn("sale_items", "sgst", "REAL DEFAULT 0");
+    ensureColumn("sale_items", "total_with_tax", "REAL DEFAULT 0");
 
     db.run(`
   CREATE TABLE IF NOT EXISTS users (

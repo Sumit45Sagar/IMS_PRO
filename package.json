@@ -2,7 +2,28 @@
   "name": "inventory-system",
   "version": "0.1.0",
   "private": true,
+  "homepage": "./",
   "main": "electron/main.js",
+  "build": {
+    "appId": "com.inventory.system",
+    "productName": "Shree Krishna Enterprises",
+    "extends": null,
+    "extraMetadata": {
+      "main": "electron/main.js"
+    },
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "build/**/*",
+      "electron/**/*",
+      "database/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis"
+    }
+  },
   "dependencies": {
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.9.1",
@@ -16,12 +37,15 @@
     "react-scripts": "5.0.1",
     "recharts": "^3.8.0",
     "sqlite3": "^5.1.7",
-    "web-vitals": "^2.1.4"
+    "web-vitals": "^2.1.4",
+    "xlsx": "^0.18.5"
   },
   "scripts": {
     "start": "react-scripts start",
+    "build": "react-scripts build",
     "electron": "electron .",
-    "dev": "concurrently \"npm start\" \"wait-on http://localhost:3000 && electron .\""
+    "dev": "concurrently \"npm start\" \"wait-on http://localhost:3000 && electron .\"",
+    "dist": "npm run build && npx electron-builder"
   },
   "eslintConfig": {
     "extends": [
@@ -44,6 +68,7 @@
   "devDependencies": {
     "concurrently": "^9.2.1",
     "electron": "^28.3.3",
+    "electron-builder": "^26.8.1",
     "wait-on": "^9.0.4"
   }
 }

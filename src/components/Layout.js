@@ -33,8 +33,8 @@ function Layout({ children }) {
       <main className="main-shell">
         <header className="topbar">
           <div>
-            <p className="eyebrow">SHREE KRISHNA ENT</p>
-            <h1 className="topbar-title">Inventory Intelligence Suite</h1>
+            {/* <p className="eyebrow">SHREE KRISHNA ENTERPRISES</p> */}
+            <h1 className="topbar-title">SHREE KRISHNA ENTERPRISES</h1>
           </div>
 
           <div className="topbar-actions">

@@ -127,10 +127,10 @@ h4 {
 
 .brand {
   display: flex;
-  gap: 12px;
+  justify-content: center;
   align-items: center;
-  margin-bottom: 26px;
-  padding: 8px;
+  margin-bottom: 20px;
+  width: 100%;
 }
 
 .brand h2 {
@@ -138,14 +138,22 @@ h4 {
 }
 
 .brand-badge {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  font-weight: 800;
-  background: linear-gradient(145deg, var(--primary), var(--accent));
-  color: #fff;
+  width: 100%;
+  max-width: 220px;
+  aspect-ratio: 1024 / 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+.brand-badge img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 10px;
 }
 
 .brand-sub {
