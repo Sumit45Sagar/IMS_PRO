@@ -4,6 +4,26 @@ import './index.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
 
+const nativeAlert = window.alert.bind(window);
+const nativeConfirm = window.confirm.bind(window);
+
+window.alert = (message) => {
+  if (window.api?.showAlert) {
+    window.api.showAlert(message);
+    return;
+  }
+
+  nativeAlert(message);
+};
+
+window.confirm = (message) => {
+  if (window.api?.showConfirm) {
+    return window.api.showConfirm(message);
+  }
+
+  return nativeConfirm(message);
+};
+
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
   <React.StrictMode>

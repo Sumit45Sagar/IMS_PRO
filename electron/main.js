@@ -56,6 +56,45 @@ function resolveExistingFilePath(candidates) {
   return "";
 }
 
+function showMessageBoxWindow(options = {}) {
+  const dialogOptions = {
+    type: options.type || "info",
+    buttons: options.buttons || ["OK"],
+    defaultId: 0,
+    cancelId: 0,
+    message: options.message || "",
+    title: options.title || "Shree Krishna Enterprises",
+    noLink: true,
+  };
+
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    dialogOptions.parent = mainWindow;
+    dialogOptions.modal = true;
+  }
+
+  return dialog.showMessageBoxSync(dialogOptions);
+}
+
+ipcMain.on("dialog-alert", (event, message) => {
+  showMessageBoxWindow({
+    type: "info",
+    buttons: ["OK"],
+    message: String(message || ""),
+  });
+
+  event.returnValue = true;
+});
+
+ipcMain.on("dialog-confirm", (event, message) => {
+  const buttonIndex = showMessageBoxWindow({
+    type: "question",
+    buttons: ["OK", "Cancel"],
+    message: String(message || ""),
+  });
+
+  event.returnValue = buttonIndex === 0;
+});
+
 // ===================== IPC HANDLERS ===================== //
 
 // Add Product

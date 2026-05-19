@@ -1,6 +1,8 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("api", {
+  showAlert: (message) => ipcRenderer.sendSync("dialog-alert", message),
+  showConfirm: (message) => ipcRenderer.sendSync("dialog-confirm", message),
   login: (data) => ipcRenderer.invoke("login", data),
   addProduct: (product) => ipcRenderer.invoke("add-product", product),
   getProducts: () => ipcRenderer.invoke("get-products"),
