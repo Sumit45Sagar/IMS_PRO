@@ -203,7 +203,7 @@ function Reports() {
             <tbody>
               {filteredSales.map((s) => (
                   <tr key={s.id}>
-                    <td>INV-{s.id}</td>
+                    <td>{s.invoice_no || `INV-${s.id}`}</td>
                     <td>₹{Number(s.base_total || 0).toFixed(2)}</td>
                     <td>₹{Number(s.gst_total || 0).toFixed(2)}</td>
                     <td>₹{Number(s.total || 0).toFixed(2)}</td>

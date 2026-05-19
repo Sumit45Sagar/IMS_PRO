@@ -7,6 +7,8 @@ function Products() {
     price: "",
     quantity: "",
     gst_rate: "",
+    hsn_code: "",
+    color: "",
   });
 
   const [products, setProducts] = useState([]);
@@ -19,7 +21,8 @@ function Products() {
   });
 
   const handleChange = (e) => {
-    setProduct({ ...product, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setProduct((prev) => ({ ...prev, [name]: value }));
   };
 
   const fetchProducts = async () => {
@@ -45,7 +48,15 @@ function Products() {
         ...product,
         name: product.name.trim(),
       });
-      setProduct({ name: "", category: "", price: "", quantity: "", gst_rate: "" });
+      setProduct({
+        name: "",
+        category: "",
+        price: "",
+        quantity: "",
+        gst_rate: "",
+        hsn_code: "",
+        color: "",
+      });
       fetchProducts();
     } catch (err) {
       alert(err?.message || String(err) || "Failed to add product");
@@ -60,12 +71,22 @@ function Products() {
       price: selectedProduct.price || "",
       quantity: selectedProduct.quantity || "",
       gst_rate: selectedProduct.gst_rate || "",
+      hsn_code: selectedProduct.hsn_code || "",
+      color: selectedProduct.color || "",
     });
   };
 
   const cancelEdit = () => {
     setEditingId(null);
-    setProduct({ name: "", category: "", price: "", quantity: "", gst_rate: "" });
+    setProduct({
+      name: "",
+      category: "",
+      price: "",
+      quantity: "",
+      gst_rate: "",
+      hsn_code: "",
+      color: "",
+    });
   };
 
   const handleUpdate = async () => {
@@ -192,6 +213,24 @@ function Products() {
             value={product.gst_rate}
             onChange={handleChange}
           />
+          <input
+            className="input"
+            name="hsn_code"
+            placeholder="HSN Code"
+            value={product.hsn_code}
+            onChange={handleChange}
+          />
+          <select
+            className="input"
+            name="color"
+            value={product.color}
+            onChange={handleChange}
+          >
+            <option value="">Select Color</option>
+            <option value="blue">Blue</option>
+            <option value="pink">Pink</option>
+            <option value="lemon">Lemon</option>
+          </select>
           {isEditing ? (
             <>
               <button className="btn" onClick={handleUpdate}>
@@ -228,6 +267,8 @@ function Products() {
                 <th className="num-col">Price</th>
                 <th className="num-col">Qty</th>
                 <th className="num-col">GST %</th>
+                <th>HSN Code</th>
+                <th>Color</th>
                 <th className="actions-col">Actions</th>
               </tr>
             </thead>
@@ -240,6 +281,8 @@ function Products() {
                   <td className="num-col">₹{p.price}</td>
                   <td className="num-col">{p.quantity}</td>
                   <td className="num-col">{p.gst_rate || "-"}</td>
+                  <td>{p.hsn_code || "-"}</td>
+                  <td>{p.color || "-"}</td>
                   <td className="actions-cell">
                     <div className="action-row action-row-compact">
                       <button
@@ -308,7 +351,7 @@ function Products() {
               placeholder="Quantity"
               value={stockData.quantity}
               onChange={(e) =>
-                setStockData({ ...stockData, quantity: e.target.value })
+                setStockData((prev) => ({ ...prev, quantity: e.target.value }))
               }
             />
             <button className="btn" onClick={submitStock}>

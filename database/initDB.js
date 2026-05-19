@@ -28,7 +28,9 @@ function initDB() {
         category TEXT,
         price REAL,
         quantity INTEGER DEFAULT 0,
-        gst_rate INTEGER DEFAULT 0   
+        gst_rate INTEGER DEFAULT 0,
+        hsn_code TEXT,
+        color TEXT
       )
     `);
     
@@ -66,6 +68,8 @@ function initDB() {
     vehicle_no TEXT,
     place_of_supply TEXT,
     date_of_supply TEXT,
+    invoice_no TEXT,
+    invoice_sequence INTEGER,
     date DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY(customer_id) REFERENCES customers(id)
   )
@@ -162,6 +166,12 @@ db.run(`
     ensureColumn("sales", "vehicle_no", "TEXT");
     ensureColumn("sales", "place_of_supply", "TEXT");
     ensureColumn("sales", "date_of_supply", "TEXT");
+    ensureColumn("sales", "invoice_no", "TEXT");
+    ensureColumn("sales", "invoice_sequence", "INTEGER");
+
+    // Backward-compatible migration: product presentation fields.
+    ensureColumn("products", "hsn_code", "TEXT");
+    ensureColumn("products", "color", "TEXT");
 
     db.run(`
   CREATE TABLE IF NOT EXISTS users (

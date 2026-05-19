@@ -398,7 +398,7 @@ function Purchase() {
             placeholder="Raw Material Name"
             value={newMaterialForm.name}
             onChange={(e) =>
-              setNewMaterialForm({ ...newMaterialForm, name: e.target.value })
+              setNewMaterialForm((prev) => ({ ...prev, name: e.target.value }))
             }
           />
           <input
@@ -406,7 +406,7 @@ function Purchase() {
             placeholder="Category"
             value={newMaterialForm.category}
             onChange={(e) =>
-              setNewMaterialForm({ ...newMaterialForm, category: e.target.value })
+              setNewMaterialForm((prev) => ({ ...prev, category: e.target.value }))
             }
           />
           <input
@@ -414,7 +414,7 @@ function Purchase() {
             placeholder="Unit (kg, g, ltr, ml, pcs, box, bag, mtr)"
             value={newMaterialForm.unit}
             onChange={(e) =>
-              setNewMaterialForm({ ...newMaterialForm, unit: e.target.value })
+              setNewMaterialForm((prev) => ({ ...prev, unit: e.target.value }))
             }
           />
           <button className="btn" onClick={addRawMaterial}>
@@ -455,7 +455,7 @@ function Purchase() {
                           className="input"
                           value={isEditingRow ? materialForm.name : m.name}
                           onChange={(e) =>
-                            setMaterialForm({ ...materialForm, name: e.target.value })
+                            setMaterialForm((prev) => ({ ...prev, name: e.target.value }))
                           }
                           readOnly={!isEditingRow}
                           style={{ opacity: isEditingRow ? 1 : 0.75 }}
@@ -466,7 +466,7 @@ function Purchase() {
                           className="input"
                           value={isEditingRow ? materialForm.category : (m.category || "")}
                           onChange={(e) =>
-                            setMaterialForm({ ...materialForm, category: e.target.value })
+                            setMaterialForm((prev) => ({ ...prev, category: e.target.value }))
                           }
                           readOnly={!isEditingRow}
                           style={{ opacity: isEditingRow ? 1 : 0.75 }}
@@ -477,7 +477,7 @@ function Purchase() {
                           className="input"
                           value={isEditingRow ? materialForm.unit : (m.unit || "")}
                           onChange={(e) =>
-                            setMaterialForm({ ...materialForm, unit: e.target.value })
+                            setMaterialForm((prev) => ({ ...prev, unit: e.target.value }))
                           }
                           readOnly={!isEditingRow}
                           style={{ opacity: isEditingRow ? 1 : 0.75 }}
@@ -562,7 +562,9 @@ function Purchase() {
           <select
             className="input"
             value={item.materialId}
-            onChange={(e) => setItem({ ...item, materialId: e.target.value })}
+            onChange={(e) =>
+              setItem((prev) => ({ ...prev, materialId: e.target.value }))
+            }
           >
             <option value="">Select Raw Material</option>
             {materials.map((m) => (
@@ -579,7 +581,9 @@ function Purchase() {
             min="0"
             step="0.01"
             value={item.quantity}
-            onChange={(e) => setItem({ ...item, quantity: e.target.value })}
+            onChange={(e) =>
+              setItem((prev) => ({ ...prev, quantity: e.target.value }))
+            }
           />
 
           <input
@@ -589,7 +593,9 @@ function Purchase() {
             min="0"
             step="0.01"
             value={item.price}
-            onChange={(e) => setItem({ ...item, price: e.target.value })}
+            onChange={(e) =>
+              setItem((prev) => ({ ...prev, price: e.target.value }))
+            }
           />
 
           <input
@@ -600,7 +606,9 @@ function Purchase() {
             max="100"
             step="0.01"
             value={item.gst_rate}
-            onChange={(e) => setItem({ ...item, gst_rate: e.target.value })}
+            onChange={(e) =>
+              setItem((prev) => ({ ...prev, gst_rate: e.target.value }))
+            }
           />
 
           <input
@@ -611,7 +619,9 @@ function Purchase() {
             max="100"
             step="0.01"
             value={item.igst_rate}
-            onChange={(e) => setItem({ ...item, igst_rate: e.target.value })}
+            onChange={(e) =>
+              setItem((prev) => ({ ...prev, igst_rate: e.target.value }))
+            }
           />
 
           <button className="btn" onClick={addToCart}>

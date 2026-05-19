@@ -11,7 +11,7 @@ contextBridge.exposeInMainWorld("api", {
   getSaleItems: (saleId) => ipcRenderer.invoke("get-sale-items", saleId),
   generateInvoice: (data) => ipcRenderer.invoke("generate-invoice", data),
   getSales: () => ipcRenderer.invoke("get-sales"),
-  getDashboard: () => ipcRenderer.invoke("get-dashboard"),
+  getDashboard: (options) => ipcRenderer.invoke("get-dashboard", options),
   backupDB: () => ipcRenderer.invoke("backup-db"),
   restoreDB: () => ipcRenderer.invoke("restore-db"),
   addCustomer: (data) => ipcRenderer.invoke("add-customer", data),

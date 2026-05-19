@@ -53,19 +53,20 @@ function Sales() {
 
     // ✅ Add or update cart
     if (existing) {
-      const updatedCart = cart.map((item) =>
-        item.product_id === parseInt(saleData.productId)
-          ? {
-              ...item,
-              quantity: item.quantity + qty,
-              price: Number(item.price || product.price),
-            }
-          : item,
+      setCart((prev) =>
+        prev.map((item) =>
+          item.product_id === parseInt(saleData.productId)
+            ? {
+                ...item,
+                quantity: item.quantity + qty,
+                price: Number(item.price || product.price),
+              }
+            : item,
+        ),
       );
-      setCart(updatedCart);
     } else {
-      setCart([
-        ...cart,
+      setCart((prev) => [
+        ...prev,
         {
           product_id: parseInt(saleData.productId),
           quantity: qty,
@@ -79,9 +80,7 @@ function Sales() {
 
   //remove item from cart
   const removeFromCart = (productId) => {
-    const updatedCart = cart.filter((item) => item.product_id !== productId);
-
-    setCart(updatedCart);
+    setCart((prev) => prev.filter((item) => item.product_id !== productId));
   };
 
   // Update cart item quantity or price from table edits
@@ -136,6 +135,8 @@ function Sales() {
 
       const items = savedItems.map((item) => ({
         name: item.name,
+        hsn_code: item.hsn_code || "",
+        color: item.color || "",
         quantity: Number(item.quantity || 0),
         price: Number(item.price || 0),
         gst_rate: Number(item.gst_rate || 0),
@@ -154,7 +155,7 @@ function Sales() {
         items,
         total: grandTotal,
         date: new Date().toLocaleString(),
-        invoiceNo: `INV-${res.saleId}`,
+        invoiceNo: res.invoiceNo || `INV-${res.saleId}`,
         customer: {
           name: selectedCustomerInfo?.name || "Walk-in",
           address: selectedCustomerInfo?.address || "",
@@ -210,7 +211,7 @@ function Sales() {
             className="input"
             value={saleData.productId}
             onChange={(e) =>
-              setSaleData({ ...saleData, productId: e.target.value })
+              setSaleData((prev) => ({ ...prev, productId: e.target.value }))
             }
           >
             <option value="">Select Product</option>
@@ -227,7 +228,7 @@ function Sales() {
             placeholder="Quantity"
             value={saleData.quantity}
             onChange={(e) =>
-              setSaleData({ ...saleData, quantity: e.target.value })
+              setSaleData((prev) => ({ ...prev, quantity: e.target.value }))
             }
           />
 

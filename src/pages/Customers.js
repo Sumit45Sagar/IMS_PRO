@@ -52,37 +52,49 @@ function Customers() {
             className="input"
             placeholder="Name"
             value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            onChange={(e) =>
+              setForm((prev) => ({ ...prev, name: e.target.value }))
+            }
           />
           <input
             className="input"
             placeholder="Phone"
             value={form.phone}
-            onChange={(e) => setForm({ ...form, phone: e.target.value })}
+            onChange={(e) =>
+              setForm((prev) => ({ ...prev, phone: e.target.value }))
+            }
           />
           <input
             className="input"
             placeholder="Address"
             value={form.address_line1}
-            onChange={(e) => setForm({ ...form, address_line1: e.target.value })}
+            onChange={(e) =>
+              setForm((prev) => ({ ...prev, address_line1: e.target.value }))
+            }
           />
           <input
             className="input"
             placeholder="State"
             value={form.state}
-            onChange={(e) => setForm({ ...form, state: e.target.value })}
+            onChange={(e) =>
+              setForm((prev) => ({ ...prev, state: e.target.value }))
+            }
           />
           <input
             className="input"
             placeholder="Code"
             value={form.code}
-            onChange={(e) => setForm({ ...form, code: e.target.value })}
+            onChange={(e) =>
+              setForm((prev) => ({ ...prev, code: e.target.value }))
+            }
           />
           <input
             className="input"
             placeholder="GSTIN"
             value={form.gstin}
-            onChange={(e) => setForm({ ...form, gstin: e.target.value })}
+            onChange={(e) =>
+              setForm((prev) => ({ ...prev, gstin: e.target.value }))
+            }
           />
           <button className="btn" onClick={handleSubmit}>
             Add Customer

@@ -8,12 +8,60 @@ const db = require("../database/db");
 
 let mainWindow;
 
+function toSqliteTimestamp(dateValue) {
+  return new Date(dateValue).toISOString().slice(0, 19).replace("T", " ");
+}
+
+function getFinancialYearInfo(dateValue = new Date()) {
+  const date = new Date(dateValue);
+  const year = date.getUTCMonth() >= 3 ? date.getUTCFullYear() : date.getUTCFullYear() - 1;
+  const start = new Date(Date.UTC(year, 3, 1, 0, 0, 0));
+  const end = new Date(Date.UTC(year + 1, 3, 1, 0, 0, 0));
+
+  return {
+    start: toSqliteTimestamp(start),
+    end: toSqliteTimestamp(end),
+    label: `FY${String(year).slice(-2)}-${String(year + 1).slice(-2)}`,
+  };
+}
+
+function getDashboardPeriodInfo(period = "week") {
+  const now = new Date();
+  const end = new Date(now);
+  end.setUTCHours(23, 59, 59, 999);
+
+  const start = new Date(now);
+  if (period === "month") {
+    start.setUTCDate(start.getUTCDate() - 29);
+  } else if (period === "year") {
+    start.setUTCDate(start.getUTCDate() - 364);
+  } else {
+    start.setUTCDate(start.getUTCDate() - 6);
+  }
+  start.setUTCHours(0, 0, 0, 0);
+
+  return {
+    start: toSqliteTimestamp(start),
+    end: toSqliteTimestamp(end),
+  };
+}
+
+function resolveExistingFilePath(candidates) {
+  for (const candidate of candidates) {
+    if (candidate && fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+
+  return "";
+}
+
 // ===================== IPC HANDLERS ===================== //
 
 // Add Product
 ipcMain.handle("add-product", async (event, product) => {
   return new Promise((resolve, reject) => {
-    const { name, category, price, quantity, gst_rate } = product;
+    const { name, category, price, quantity, gst_rate, hsn_code, color } = product;
 
     db.get(
       `SELECT id FROM products WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))`,
@@ -23,8 +71,8 @@ ipcMain.handle("add-product", async (event, product) => {
         if (existing) return reject("Product with same name already exists");
 
         db.run(
-          `INSERT INTO products (name, category, price, quantity, gst_rate) VALUES (?, ?, ?, ?, ?)`,
-          [name, category, price, quantity, gst_rate],
+          `INSERT INTO products (name, category, price, quantity, gst_rate, hsn_code, color) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [name, category, price, quantity, gst_rate, hsn_code, color],
           function (err) {
             if (err) reject(err.message);
             else resolve({ id: this.lastID });
@@ -47,7 +95,7 @@ ipcMain.handle("get-products", async () => {
 
 // Update Product
 ipcMain.handle("update-product", async (event, product) => {
-  const { id, name, category, price, quantity, gst_rate } = product;
+  const { id, name, category, price, quantity, gst_rate, hsn_code, color } = product;
 
   return new Promise((resolve, reject) => {
     db.get(
@@ -59,9 +107,9 @@ ipcMain.handle("update-product", async (event, product) => {
 
         db.run(
           `UPDATE products
-           SET name = ?, category = ?, price = ?, quantity = ?, gst_rate = ?
+           SET name = ?, category = ?, price = ?, quantity = ?, gst_rate = ?, hsn_code = ?, color = ?
            WHERE id = ?`,
-          [name, category, price, quantity, gst_rate, id],
+          [name, category, price, quantity, gst_rate, hsn_code, color, id],
           function (err) {
             if (err) return reject(err.message);
             if (this.changes === 0) return reject("Product not found");
@@ -191,106 +239,127 @@ ipcMain.handle("create-multi-sale", async (event, data) => {
     db.serialize(() => {
       db.run("BEGIN TRANSACTION");
 
-      db.run(
-        `INSERT INTO sales (customer_id, transport_mode, vehicle_no, place_of_supply, date_of_supply) VALUES (?, ?, ?, ?, ?)`,
-        [
-          customer_id,
-          String(transport_mode || "").trim() || null,
-          String(vehicle_no || "").trim() || null,
-          String(place_of_supply || "").trim() || null,
-          String(date_of_supply || "").trim() || null,
-        ],
-        function (err) {
-          if (err) {
+      const saleDate = new Date();
+      const saleTimestamp = toSqliteTimestamp(saleDate);
+      const financialYear = getFinancialYearInfo(saleDate);
+
+      db.get(
+        `SELECT COUNT(*) AS count FROM sales WHERE date >= ? AND date < ?`,
+        [financialYear.start, financialYear.end],
+        (countErr, countRow) => {
+          if (countErr) {
             db.run("ROLLBACK");
-            return reject(err.message);
+            return reject(countErr.message);
           }
 
-          const saleId = this.lastID;
-          let grandTotal = 0;
+          const invoiceSequence = Number(countRow?.count || 0) + 1;
+          const invoiceNo = `INV-${financialYear.label}-${String(invoiceSequence).padStart(4, "0")}`;
 
-          const processItem = (i) => {
-            if (i >= items.length) {
-              db.run("COMMIT");
-              return resolve({ saleId, grandTotal });
-            }
+          db.run(
+            `INSERT INTO sales (customer_id, transport_mode, vehicle_no, place_of_supply, date_of_supply, invoice_no, invoice_sequence, date) VALUES (?, ?, ?, ?, ?, ?, ?, ?)` ,
+            [
+              customer_id,
+              String(transport_mode || "").trim() || null,
+              String(vehicle_no || "").trim() || null,
+              String(place_of_supply || "").trim() || null,
+              String(date_of_supply || "").trim() || null,
+              invoiceNo,
+              invoiceSequence,
+              saleTimestamp,
+            ],
+            function (err) {
+              if (err) {
+                db.run("ROLLBACK");
+                return reject(err.message);
+              }
 
-            const item = items[i];
-            const itemQty = Number(item.quantity);
+              const saleId = this.lastID;
+              let grandTotal = 0;
 
-            if (!Number.isInteger(itemQty) || itemQty <= 0) {
-              db.run("ROLLBACK");
-              return reject("Invalid item quantity");
-            }
-
-            db.get(
-              `SELECT price, quantity, COALESCE(gst_rate, 0) AS gst_rate FROM products WHERE id = ?`,
-              [item.product_id],
-              (err, product) => {
-                if (err || !product) {
-                  db.run("ROLLBACK");
-                  return reject("Product error");
+              const processItem = (i) => {
+                if (i >= items.length) {
+                  db.run("COMMIT");
+                  return resolve({ saleId, grandTotal, invoiceNo, invoiceSequence });
                 }
 
-                if (product.quantity < itemQty) {
+                const item = items[i];
+                const itemQty = Number(item.quantity);
+
+                if (!Number.isInteger(itemQty) || itemQty <= 0) {
                   db.run("ROLLBACK");
-                  return reject("Insufficient stock");
+                  return reject("Invalid item quantity");
                 }
 
-                const itemPrice = Number(item.price || product.price);
-
-                if (!itemPrice || itemPrice <= 0) {
-                  db.run("ROLLBACK");
-                  return reject("Invalid item price");
-                }
-
-                const baseTotal = itemPrice * itemQty;
-                const gstAmount = baseTotal * (product.gst_rate / 100);
-                const cgst = gstAmount / 2;
-                const sgst = gstAmount / 2;
-                const totalWithTax = baseTotal + gstAmount;
-                grandTotal += totalWithTax;
-
-                db.run(
-                  `INSERT INTO sale_items (sale_id, product_id, quantity, price, total, gst_rate, gst_amount, cgst, sgst, total_with_tax)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                  [
-                    saleId,
-                    item.product_id,
-                    itemQty,
-                    itemPrice,
-                    baseTotal,
-                    product.gst_rate,
-                    gstAmount,
-                    cgst,
-                    sgst,
-                    totalWithTax,
-                  ],
-                  (err) => {
-                    if (err) {
+                db.get(
+                  `SELECT price, quantity, COALESCE(gst_rate, 0) AS gst_rate FROM products WHERE id = ?`,
+                  [item.product_id],
+                  (err, product) => {
+                    if (err || !product) {
                       db.run("ROLLBACK");
-                      return reject(err.message);
+                      return reject("Product error");
                     }
 
+                    if (product.quantity < itemQty) {
+                      db.run("ROLLBACK");
+                      return reject("Insufficient stock");
+                    }
+
+                    const itemPrice = Number(item.price || product.price);
+
+                    if (!itemPrice || itemPrice <= 0) {
+                      db.run("ROLLBACK");
+                      return reject("Invalid item price");
+                    }
+
+                    const baseTotal = itemPrice * itemQty;
+                    const gstAmount = baseTotal * (product.gst_rate / 100);
+                    const cgst = gstAmount / 2;
+                    const sgst = gstAmount / 2;
+                    const totalWithTax = baseTotal + gstAmount;
+                    grandTotal += totalWithTax;
+
                     db.run(
-                      `UPDATE products SET quantity = quantity - ? WHERE id = ?`,
-                      [itemQty, item.product_id],
+                      `INSERT INTO sale_items (sale_id, product_id, quantity, price, total, gst_rate, gst_amount, cgst, sgst, total_with_tax)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                      [
+                        saleId,
+                        item.product_id,
+                        itemQty,
+                        itemPrice,
+                        baseTotal,
+                        product.gst_rate,
+                        gstAmount,
+                        cgst,
+                        sgst,
+                        totalWithTax,
+                      ],
                       (err) => {
                         if (err) {
                           db.run("ROLLBACK");
                           return reject(err.message);
                         }
 
-                        processItem(i + 1);
+                        db.run(
+                          `UPDATE products SET quantity = quantity - ? WHERE id = ?`,
+                          [itemQty, item.product_id],
+                          (err) => {
+                            if (err) {
+                              db.run("ROLLBACK");
+                              return reject(err.message);
+                            }
+
+                            processItem(i + 1);
+                          },
+                        );
                       },
                     );
                   },
                 );
-              },
-            );
-          };
+              };
 
-          processItem(0);
+              processItem(0);
+            },
+          );
         },
       );
     });
@@ -303,6 +372,8 @@ ipcMain.handle("get-sale-items", async (event, saleId) => {
       `
       SELECT 
         products.name,
+        COALESCE(products.hsn_code, '') AS hsn_code,
+        COALESCE(products.color, '') AS color,
         sale_items.quantity,
         sale_items.price,
         sale_items.total as base_total,
@@ -350,7 +421,7 @@ ipcMain.handle("generate-invoice", async (event, data) => {
     price: Number(item?.price || 0),
   }));
 
-  const finalTotal = Number(total || 0);
+  const finalTotal = Math.round(Number(total || 0));
   const totalBeforeTax = parsedItems.reduce((s, i) => s + i.base, 0);
   const totalCGST = parsedItems.reduce((s, i) => s + i.cgst, 0);
   const totalSGST = parsedItems.reduce((s, i) => s + i.sgst, 0);
@@ -387,6 +458,8 @@ ipcMain.handle("generate-invoice", async (event, data) => {
       <tr>
         <td class="col-sl">${index + 1}</td>
         <td class="col-desc">${i.name || ""}</td>
+        <td class="col-hsn">${i.hsn_code || ""}</td>
+        <td class="col-color">${i.color || ""}</td>
         <td class="col-qty">${i.quantity || ""}</td>
         <td class="col-rate">${i.price.toFixed(2)}</td>
         <td class="col-amt-rs">${i.base.toFixed(2)}</td>
@@ -401,6 +474,8 @@ ipcMain.handle("generate-invoice", async (event, data) => {
       <tr>
         <td class="col-sl">&nbsp;</td>
         <td class="col-desc">&nbsp;</td>
+        <td class="col-hsn">&nbsp;</td>
+        <td class="col-color">&nbsp;</td>
         <td class="col-qty">&nbsp;</td>
         <td class="col-rate">&nbsp;</td>
         <td class="col-amt-rs">&nbsp;</td>
@@ -496,7 +571,11 @@ ipcMain.handle("generate-invoice", async (event, data) => {
     logoDataUri = "";
   }
 
-  const qrPath = path.join(__dirname, "../src/components/qr.jpg");
+  const qrPath = resolveExistingFilePath([
+    path.join(__dirname, "../src/components/qr.jpg"),
+    path.join(app.getAppPath(), "src/components/qr.jpg"),
+    path.join(app.getAppPath(), "build/static/media/qr.jpg"),
+  ]);
   let qrDataUri = "";
   try {
     const qrBuffer = fs.readFileSync(qrPath);
@@ -879,9 +958,11 @@ ipcMain.handle("generate-invoice", async (event, data) => {
     <tr>
       <th style="width:8%;">Sl.<br/>No.</th>
       <th style="width:56%;">DESCRIPTION</th>
-      <th style="width:10%;">Qty.</th>
-      <th style="width:12%;">Rate</th>
-      <th style="width:14%;">Amount<br/>Rs.</th>
+      <th style="width:10%;">HSN</th>
+      <th style="width:10%;">Color</th>
+      <th style="width:8%;">Qty.</th>
+      <th style="width:8%;">Rate</th>
+      <th style="width:10%;">Amount<br/>Rs.</th>
     </tr>
     ${itemRowsHTML
       .replace(/col-sl/g, "c")
@@ -972,6 +1053,7 @@ ipcMain.handle("get-sales", async () => {
       `
       SELECT 
         sales.id,
+        COALESCE(sales.invoice_no, 'INV-' || sales.id) AS invoice_no,
         sales.date,
         customers.name AS customer_name,
         COALESCE(sales.transport_mode, '') AS transport_mode,
@@ -999,10 +1081,14 @@ ipcMain.handle("get-sales", async () => {
 
 // ===================== DASHBOARD ===================== //
 
-ipcMain.handle("get-dashboard", async () => {
+ipcMain.handle("get-dashboard", async (event, options = {}) => {
+  const period = String(options?.period || "week").toLowerCase();
+  const periodRange = getDashboardPeriodInfo(period);
+
   return new Promise((resolve, reject) => {
     db.serialize(() => {
       let result = {};
+      const periodParams = [periodRange.start, periodRange.end];
 
       // Total Revenue (GST inclusive)
       db.get(
@@ -1013,8 +1099,10 @@ ipcMain.handle("get-dashboard", async () => {
           SUM(COALESCE(sale_items.total_with_tax, sale_items.total + (sale_items.total * COALESCE(products.gst_rate, 0) / 100.0), sale_items.total)) as revenue
         FROM sale_items
         JOIN products ON sale_items.product_id = products.id
+          JOIN sales ON sale_items.sale_id = sales.id
+          WHERE sales.date >= ? AND sales.date < ?
         `,
-        [],
+          periodParams,
         (err, row) => {
           if (err) return reject(err.message);
           result.baseRevenue = row.baseRevenue || 0;
@@ -1039,6 +1127,7 @@ ipcMain.handle("get-dashboard", async () => {
                   `
                 SELECT 
                   sales.id,
+                  COALESCE(sales.invoice_no, 'INV-' || sales.id) as invoice_no,
                   sales.date,
                   customers.name as customer,
                   SUM(sale_items.total) as base_total,
@@ -1048,11 +1137,12 @@ ipcMain.handle("get-dashboard", async () => {
                 LEFT JOIN customers ON sales.customer_id = customers.id
                 JOIN sale_items ON sales.id = sale_items.sale_id
                 JOIN products ON sale_items.product_id = products.id
+                WHERE sales.date >= ? AND sales.date < ?
                 GROUP BY sales.id
                 ORDER BY sales.id DESC
                 LIMIT 5
                 `,
-                  [],
+                  periodParams,
                   (err, rows) => {
                     if (err) return reject(err.message);
                     result.recentSales = rows;
@@ -1065,11 +1155,13 @@ ipcMain.handle("get-dashboard", async () => {
                       SUM(sale_items.quantity) as sold
                     FROM sale_items
                     JOIN products ON sale_items.product_id = products.id
+                    JOIN sales ON sale_items.sale_id = sales.id
+                    WHERE sales.date >= ? AND sales.date < ?
                     GROUP BY product_id
                     ORDER BY sold DESC
                     LIMIT 5
                     `,
-                      [],
+                      periodParams,
                       (err, rows) => {
                         if (err) return reject(err.message);
                         result.topProducts = rows;
@@ -1085,11 +1177,12 @@ ipcMain.handle("get-dashboard", async () => {
                         FROM sales
                         JOIN sale_items ON sales.id = sale_items.sale_id
                         JOIN products ON sale_items.product_id = products.id
+                        WHERE sales.date >= ? AND sales.date < ?
                         GROUP BY DATE(sales.date)
                         ORDER BY date DESC
                         LIMIT 7
                         `,
-                          [],
+                          periodParams,
                           (err, rows) => {
                             if (err) return reject(err.message);
 

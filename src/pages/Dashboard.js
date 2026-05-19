@@ -12,6 +12,7 @@ import {
 } from "recharts";
 
 function Dashboard() {
+  const [period, setPeriod] = useState("week");
   const [data, setData] = useState({
     revenue: 0,
     baseRevenue: 0,
@@ -22,14 +23,14 @@ function Dashboard() {
     salesTrend: [],
   });
 
-  const fetchDashboard = async () => {
-    const res = await window.api.getDashboard();
-    setData(res);
-  };
-
   useEffect(() => {
-    fetchDashboard();
-  }, []);
+    const loadDashboard = async () => {
+      const res = await window.api.getDashboard({ period });
+      setData(res);
+    };
+
+    loadDashboard();
+  }, [period]);
 
   return (
     <div>
@@ -38,7 +39,14 @@ function Dashboard() {
           <h2>Dashboard Overview</h2>
           <p className="page-sub">Live revenue, stock alerts, and sales performance.</p>
         </div>
-        <span className="badge">Today: {new Date().toLocaleDateString()}</span>
+        <div className="action-row">
+          <select className="input premium-select" value={period} onChange={(e) => setPeriod(e.target.value)}>
+            <option value="week">Week</option>
+            <option value="month">Month</option>
+            <option value="year">Year</option>
+          </select>
+          <span className="badge">Updated: {new Date().toLocaleDateString()}</span>
+        </div>
       </div>
 
       <div className="kpi-grid">
@@ -137,7 +145,7 @@ function Dashboard() {
               ) : (
                 data.recentSales.map((s) => (
                   <tr key={s.id}>
-                    <td>INV-{s.id}</td>
+                    <td>{s.invoice_no || `INV-${s.id}`}</td>
                     <td>{s.customer || "Walk-in"}</td>
                     <td>₹{Number(s.base_total || 0).toFixed(2)}</td>
                     <td>₹{Number(s.gst_total || 0).toFixed(2)}</td>
