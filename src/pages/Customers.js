@@ -5,7 +5,10 @@ function Customers() {
   const [form, setForm] = useState({
     name: "",
     phone: "",
-    address: "",
+    address_line1: "",
+    state: "",
+    code: "",
+    gstin: "",
   });
 
   const fetchCustomers = async () => {
@@ -17,7 +20,14 @@ function Customers() {
     if (!form.name) return alert("Name required");
 
     await window.api.addCustomer(form);
-    setForm({ name: "", phone: "", address: "" });
+    setForm({
+      name: "",
+      phone: "",
+      address_line1: "",
+      state: "",
+      code: "",
+      gstin: "",
+    });
     fetchCustomers();
   };
 
@@ -53,8 +63,26 @@ function Customers() {
           <input
             className="input"
             placeholder="Address"
-            value={form.address}
-            onChange={(e) => setForm({ ...form, address: e.target.value })}
+            value={form.address_line1}
+            onChange={(e) => setForm({ ...form, address_line1: e.target.value })}
+          />
+          <input
+            className="input"
+            placeholder="State"
+            value={form.state}
+            onChange={(e) => setForm({ ...form, state: e.target.value })}
+          />
+          <input
+            className="input"
+            placeholder="Code"
+            value={form.code}
+            onChange={(e) => setForm({ ...form, code: e.target.value })}
+          />
+          <input
+            className="input"
+            placeholder="GSTIN"
+            value={form.gstin}
+            onChange={(e) => setForm({ ...form, gstin: e.target.value })}
           />
           <button className="btn" onClick={handleSubmit}>
             Add Customer
@@ -70,13 +98,16 @@ function Customers() {
                 <th>Name</th>
                 <th>Phone</th>
                 <th>Address</th>
+                <th>State</th>
+                <th>Code</th>
+                <th>GSTIN</th>
               </tr>
             </thead>
 
             <tbody>
               {customers.length === 0 ? (
                 <tr>
-                  <td colSpan="3" className="empty">
+                  <td colSpan="6" className="empty">
                     No customers added yet
                   </td>
                 </tr>
@@ -85,7 +116,10 @@ function Customers() {
                   <tr key={c.id}>
                     <td>{c.name}</td>
                     <td>{c.phone}</td>
-                    <td>{c.address}</td>
+                    <td>{c.address_line1 || c.address || "-"}</td>
+                    <td>{c.state || "-"}</td>
+                    <td>{c.code || "-"}</td>
+                    <td>{c.gstin || "-"}</td>
                   </tr>
                 ))
               )}

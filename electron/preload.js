@@ -4,6 +4,8 @@ contextBridge.exposeInMainWorld("api", {
   login: (data) => ipcRenderer.invoke("login", data),
   addProduct: (product) => ipcRenderer.invoke("add-product", product),
   getProducts: () => ipcRenderer.invoke("get-products"),
+  updateProduct: (product) => ipcRenderer.invoke("update-product", product),
+  deleteProduct: (id) => ipcRenderer.invoke("delete-product", id),
   updateStock: (data) => ipcRenderer.invoke("update-stock", data),
   createMultiSale: (items) => ipcRenderer.invoke("create-multi-sale", items),
   getSaleItems: (saleId) => ipcRenderer.invoke("get-sale-items", saleId),
@@ -19,6 +21,8 @@ contextBridge.exposeInMainWorld("api", {
   getRawMaterials: () => ipcRenderer.invoke("get-raw-materials"),
   createRawPurchase: (data) => ipcRenderer.invoke("create-raw-purchase", data),
   updateRawMaterial: (data) => ipcRenderer.invoke("update-raw-material", data),
+  updateRawMaterialStock: (data) =>
+    ipcRenderer.invoke("update-raw-material-stock", data),
   deleteRawMaterial: (id) => ipcRenderer.invoke("delete-raw-material", id),
   getRawPurchases: () => ipcRenderer.invoke("get-raw-purchases"),
   getRawPurchaseItems: (purchaseId) =>

@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 function Reports() {
   const [sales, setSales] = useState([]);
   const [selectedItems, setSelectedItems] = useState([]);
+  const [selectedSale, setSelectedSale] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [searchCustomer, setSearchCustomer] = useState("");
   const [fromDate, setFromDate] = useState("");
@@ -14,9 +15,10 @@ function Reports() {
     setSales(data);
   };
 
-  const handleViewDetails = async (saleId) => {
-    const items = await window.api.getSaleItems(saleId);
+  const handleViewDetails = async (sale) => {
+    const items = await window.api.getSaleItems(sale.id);
     setSelectedItems(items);
+    setSelectedSale(sale);
     setShowModal(true);
   };
 
@@ -208,7 +210,7 @@ function Reports() {
                     <td>{new Date(s.date).toLocaleString()}</td>
                     <td>{s.customer_name || "Walk-in"}</td>
                     <td>
-                      <button className="btn" onClick={() => handleViewDetails(s.id)}>
+                      <button className="btn" onClick={() => handleViewDetails(s)}>
                         View
                       </button>
                     </td>
@@ -223,6 +225,33 @@ function Reports() {
         <div className="modal-overlay" onClick={() => setShowModal(false)}>
           <div className="card modal-content" onClick={(e) => e.stopPropagation()}>
             <h3>Invoice Details</h3>
+
+            <div className="table-wrap" style={{ marginBottom: 12 }}>
+              <table className="table">
+                <tbody>
+                  <tr>
+                    <th style={{ width: "30%" }}>Transport Mode</th>
+                    <td>{selectedSale?.transport_mode || "-"}</td>
+                  </tr>
+                  <tr>
+                    <th>Vehicle Number</th>
+                    <td>{selectedSale?.vehicle_no || "-"}</td>
+                  </tr>
+                  <tr>
+                    <th>Place of Supply</th>
+                    <td>{selectedSale?.place_of_supply || "-"}</td>
+                  </tr>
+                  <tr>
+                    <th>Date of Supply</th>
+                    <td>
+                      {selectedSale?.date_of_supply
+                        ? new Date(selectedSale.date_of_supply).toLocaleDateString()
+                        : "-"}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
 
             <div className="table-wrap">
               <table className="table">
@@ -255,7 +284,13 @@ function Reports() {
             </div>
 
             <div className="action-row" style={{ marginTop: 12 }}>
-              <button className="btn" onClick={() => setShowModal(false)}>
+              <button
+                className="btn"
+                onClick={() => {
+                  setShowModal(false);
+                  setSelectedSale(null);
+                }}
+              >
                 Close
               </button>
             </div>

@@ -9,6 +9,12 @@ function Sales() {
   });
   const [customers, setCustomers] = useState([]);
   const [selectedCustomer, setSelectedCustomer] = useState("");
+  const [transportDetails, setTransportDetails] = useState({
+    transportMode: "",
+    vehicleNo: "",
+    placeOfSupply: "",
+    dateOfSupply: new Date().toISOString().slice(0, 10),
+  });
 
   // Fetch products
   const fetchProducts = async () => {
@@ -49,7 +55,11 @@ function Sales() {
     if (existing) {
       const updatedCart = cart.map((item) =>
         item.product_id === parseInt(saleData.productId)
-          ? { ...item, quantity: item.quantity + qty }
+          ? {
+              ...item,
+              quantity: item.quantity + qty,
+              price: Number(item.price || product.price),
+            }
           : item,
       );
       setCart(updatedCart);
@@ -59,6 +69,7 @@ function Sales() {
         {
           product_id: parseInt(saleData.productId),
           quantity: qty,
+          price: Number(product.price),
         },
       ]);
     }
@@ -73,6 +84,36 @@ function Sales() {
     setCart(updatedCart);
   };
 
+  // Update cart item quantity or price from table edits
+  const updateCartItem = (productId, field, value) => {
+    const product = products.find((p) => p.id === productId);
+    if (!product) return;
+
+    setCart((prev) =>
+      prev.map((item) => {
+        if (item.product_id !== productId) return item;
+
+        if (field === "quantity") {
+          const qty = parseInt(value, 10);
+          if (!qty || qty <= 0) return item;
+          if (qty > product.quantity) {
+            alert(`Only ${product.quantity} items available`);
+            return item;
+          }
+          return { ...item, quantity: qty };
+        }
+
+        if (field === "price") {
+          const price = parseFloat(value);
+          if (Number.isNaN(price) || price <= 0) return item;
+          return { ...item, price };
+        }
+
+        return item;
+      }),
+    );
+  };
+
   // Checkout (multi-sale)
   const handleCheckout = async () => {
     if (cart.length === 0) return alert("Cart empty");
@@ -85,46 +126,60 @@ function Sales() {
       const res = await window.api.createMultiSale({
         items: cart,
         customer_id: parseInt(selectedCustomer),
+        transport_mode: transportDetails.transportMode,
+        vehicle_no: transportDetails.vehicleNo,
+        place_of_supply: transportDetails.placeOfSupply,
+        date_of_supply: transportDetails.dateOfSupply,
       });
 
-      const items = cart.map((c) => {
-        const p = products.find((p) => p.id === c.product_id);
-        const base = p.price * c.quantity;
-        const gstRate = p.gst_rate;
+      const savedItems = await window.api.getSaleItems(res.saleId);
 
-        const gstAmount = base * (gstRate / 100);
+      const items = savedItems.map((item) => ({
+        name: item.name,
+        quantity: Number(item.quantity || 0),
+        price: Number(item.price || 0),
+        gst_rate: Number(item.gst_rate || 0),
+        base: Number(item.base_total || 0).toFixed(2),
+        cgst: Number(item.cgst || 0).toFixed(2),
+        sgst: Number(item.sgst || 0).toFixed(2),
+        total: Number(item.total || 0).toFixed(2),
+      }));
 
-        const cgst = gstAmount / 2;
-        const sgst = gstAmount / 2;
-
-        const total = base + gstAmount;
-
-        return {
-          name: p.name,
-          quantity: c.quantity,
-          price: p.price,
-          gst_rate: gstRate,
-          base: base.toFixed(2),
-          cgst: cgst.toFixed(2),
-          sgst: sgst.toFixed(2),
-          total: total.toFixed(2),
-        };
-      });
-      const grandTotal = items.reduce((sum, i) => sum + parseFloat(i.total), 0);
+      const grandTotal = items.reduce((sum, i) => sum + Number(i.total || 0), 0);
+      const selectedCustomerInfo = customers.find(
+        (c) => c.id === parseInt(selectedCustomer),
+      );
 
       await window.api.generateInvoice({
         items,
         total: grandTotal,
         date: new Date().toLocaleString(),
-        customerName:
-          customers.find((c) => c.id === parseInt(selectedCustomer))?.name ||
-          "N/A",
+        invoiceNo: `INV-${res.saleId}`,
+        customer: {
+          name: selectedCustomerInfo?.name || "Walk-in",
+          address: selectedCustomerInfo?.address || "",
+          gst: selectedCustomerInfo?.gstin || "",
+          state: selectedCustomerInfo?.state || "",
+          code: selectedCustomerInfo?.code || "",
+        },
+        customerName: selectedCustomerInfo?.name || "Walk-in",
+        transportMode: transportDetails.transportMode,
+        vehicleNo: transportDetails.vehicleNo,
+        placeOfSupply:
+          transportDetails.placeOfSupply || selectedCustomerInfo?.state || "",
+        dateOfSupply: transportDetails.dateOfSupply,
       });
 
-      alert(`Sale done! Total: ₹${res.grandTotal}`);
+      alert(`Sale done! Total: ₹${Number(grandTotal).toFixed(2)}`);
 
       setCart([]);
       setSelectedCustomer("");
+      setTransportDetails({
+        transportMode: "",
+        vehicleNo: "",
+        placeOfSupply: "",
+        dateOfSupply: new Date().toISOString().slice(0, 10),
+      });
       fetchProducts();
     } catch (err) {
       alert(err);
@@ -196,13 +251,67 @@ function Sales() {
       </div>
 
       <div className="card" style={{ marginTop: 14 }}>
+        <h3>Transport Details</h3>
+        <div className="form-grid">
+          <input
+            className="input"
+            placeholder="Transport Mode"
+            value={transportDetails.transportMode}
+            onChange={(e) =>
+              setTransportDetails((prev) => ({
+                ...prev,
+                transportMode: e.target.value,
+              }))
+            }
+          />
+
+          <input
+            className="input"
+            placeholder="Vehicle Number"
+            value={transportDetails.vehicleNo}
+            onChange={(e) =>
+              setTransportDetails((prev) => ({
+                ...prev,
+                vehicleNo: e.target.value,
+              }))
+            }
+          />
+
+          <input
+            className="input"
+            placeholder="Place of Supply"
+            value={transportDetails.placeOfSupply}
+            onChange={(e) =>
+              setTransportDetails((prev) => ({
+                ...prev,
+                placeOfSupply: e.target.value,
+              }))
+            }
+          />
+
+          <input
+            type="date"
+            className="input"
+            value={transportDetails.dateOfSupply}
+            onChange={(e) =>
+              setTransportDetails((prev) => ({
+                ...prev,
+                dateOfSupply: e.target.value,
+              }))
+            }
+          />
+        </div>
+      </div>
+
+      <div className="card" style={{ marginTop: 14 }}>
         <div className="page-head" style={{ marginBottom: 10 }}>
           <h3>Cart</h3>
           <span className="badge">
             Grand Total: ₹
             {cart.reduce((sum, item) => {
               const p = products.find((prod) => prod.id === item.product_id);
-              return sum + (p?.price || 0) * item.quantity;
+              const itemPrice = Number(item.price || p?.price || 0);
+              return sum + itemPrice * item.quantity;
             }, 0)}
           </span>
         </div>
@@ -229,13 +338,41 @@ function Sales() {
               ) : (
                 cart.map((c, i) => {
                   const p = products.find((prod) => prod.id === c.product_id);
+                  const itemPrice = Number(c.price || p?.price || 0);
 
                   return (
                     <tr key={i}>
                       <td>{p?.name}</td>
-                      <td>{c.quantity}</td>
-                      <td>₹{p?.price}</td>
-                      <td>₹{(p?.price || 0) * c.quantity}</td>
+                      <td>
+                        <input
+                          className="input"
+                          type="number"
+                          min="1"
+                          value={c.quantity}
+                          onChange={(e) =>
+                            updateCartItem(
+                              c.product_id,
+                              "quantity",
+                              e.target.value,
+                            )
+                          }
+                          style={{ width: 90 }}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          className="input"
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                          value={itemPrice}
+                          onChange={(e) =>
+                            updateCartItem(c.product_id, "price", e.target.value)
+                          }
+                          style={{ width: 110 }}
+                        />
+                      </td>
+                      <td>₹{(itemPrice * c.quantity).toFixed(2)}</td>
                       <td>
                         <button
                           className="btn btn-danger"

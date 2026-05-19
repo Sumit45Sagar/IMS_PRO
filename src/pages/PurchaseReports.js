@@ -119,92 +119,54 @@ function PurchaseReports() {
         </div>
       </div>
 
-      <div className="grid-2" style={{ marginTop: 10 }}>
+      <div className="card">
+        <h3>Filters</h3>
+        <div className="form-grid">
+          <input
+            className="input"
+            placeholder="Search supplier"
+            value={rawSupplier}
+            onChange={(e) => setRawSupplier(e.target.value)}
+          />
+          <input
+            type="date"
+            className="input"
+            value={rawFromDate}
+            onChange={(e) => setRawFromDate(e.target.value)}
+          />
+          <input
+            type="date"
+            className="input"
+            value={rawToDate}
+            onChange={(e) => setRawToDate(e.target.value)}
+          />
+          <input
+            className="input"
+            placeholder="Min Amount"
+            type="number"
+            value={rawMinAmount}
+            onChange={(e) => setRawMinAmount(e.target.value)}
+          />
+        </div>
+      </div>
+
+      <div className="kpi-grid" style={{ marginTop: 14 }}>
         <div className="card">
-          <h3>Raw Stock Ledger</h3>
-          <div className="table-wrap" style={{ marginTop: 10 }}>
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Material</th>
-                  <th>Category</th>
-                  <th>Unit</th>
-                  <th>Current Stock</th>
-                  <th>GST %</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rawMaterials.length === 0 ? (
-                  <tr>
-                    <td colSpan="5" className="empty">
-                      No raw materials found
-                    </td>
-                  </tr>
-                ) : (
-                  rawMaterials.map((m) => (
-                    <tr key={m.id}>
-                      <td>{m.name}</td>
-                      <td>{m.category || "-"}</td>
-                      <td>{m.unit || "-"}</td>
-                      <td>{Number(m.quantity || 0)}</td>
-                      <td>{Number(m.gst_rate || 0).toFixed(2)}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+          <p className="kpi-title">Base Value</p>
+          <h2 className="kpi-value">₹{rawSummary.base.toFixed(2)}</h2>
+          <p className="kpi-hint">Taxable purchase value</p>
         </div>
 
         <div className="card">
-          <h3>Purchase Filters</h3>
-          <div className="form-grid" style={{ marginTop: 10 }}>
-            <input
-              className="input"
-              placeholder="Search supplier"
-              value={rawSupplier}
-              onChange={(e) => setRawSupplier(e.target.value)}
-            />
-            <input
-              type="date"
-              className="input"
-              value={rawFromDate}
-              onChange={(e) => setRawFromDate(e.target.value)}
-            />
-            <input
-              type="date"
-              className="input"
-              value={rawToDate}
-              onChange={(e) => setRawToDate(e.target.value)}
-            />
-            <input
-              className="input"
-              placeholder="Min Amount"
-              type="number"
-              value={rawMinAmount}
-              onChange={(e) => setRawMinAmount(e.target.value)}
-            />
-          </div>
+          <p className="kpi-title">Tax Value</p>
+          <h2 className="kpi-value">₹{rawSummary.gst.toFixed(2)}</h2>
+          <p className="kpi-hint">GST + IGST on filtered purchases</p>
+        </div>
 
-          <div className="kpi-grid" style={{ marginTop: 14 }}>
-            <div className="card">
-              <p className="kpi-title">Base Value</p>
-              <h2 className="kpi-value">₹{rawSummary.base.toFixed(2)}</h2>
-              <p className="kpi-hint">Taxable purchase value</p>
-            </div>
-
-            <div className="card">
-              <p className="kpi-title">GST Value</p>
-              <h2 className="kpi-value">₹{rawSummary.gst.toFixed(2)}</h2>
-              <p className="kpi-hint">Input tax on filtered purchases</p>
-            </div>
-
-            <div className="card">
-              <p className="kpi-title">Grand Total</p>
-              <h2 className="kpi-value">₹{rawSummary.total.toFixed(2)}</h2>
-              <p className="kpi-hint">Base + GST</p>
-            </div>
-          </div>
+        <div className="card">
+          <p className="kpi-title">Grand Total</p>
+          <h2 className="kpi-value">₹{rawSummary.total.toFixed(2)}</h2>
+          <p className="kpi-hint">Base + GST</p>
         </div>
       </div>
 
@@ -232,7 +194,7 @@ function PurchaseReports() {
                 <th>Invoice</th>
                 <th>Items</th>
                 <th>Base (₹)</th>
-                <th>GST (₹)</th>
+                <th>Tax (₹)</th>
                 <th>Total (₹)</th>
                 <th>Date</th>
                 <th>Action</th>
@@ -269,6 +231,40 @@ function PurchaseReports() {
         </div>
       </div>
 
+      <div className="card" style={{ marginTop: 14 }}>
+        <h3>Raw Stock Ledger</h3>
+        <div className="table-wrap" style={{ marginTop: 10 }}>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Material</th>
+                <th>Category</th>
+                <th>Unit</th>
+                <th>Current Stock</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rawMaterials.length === 0 ? (
+                <tr>
+                  <td colSpan="4" className="empty">
+                    No raw materials found
+                  </td>
+                </tr>
+              ) : (
+                rawMaterials.map((m) => (
+                  <tr key={m.id}>
+                    <td>{m.name}</td>
+                    <td>{m.category || "-"}</td>
+                    <td>{m.unit || "-"}</td>
+                    <td>{Number(m.quantity || 0)}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       {showRawModal && (
         <div className="modal-overlay" onClick={() => setShowRawModal(false)}>
           <div className="card modal-content" onClick={(e) => e.stopPropagation()}>
@@ -282,15 +278,19 @@ function PurchaseReports() {
                     <th>Qty</th>
                     <th>Rate</th>
                     <th>GST %</th>
+                    <th>IGST %</th>
                     <th>Base</th>
-                    <th>Total incl. GST</th>
+                    <th>Total incl. Tax</th>
                   </tr>
                 </thead>
 
                 <tbody>
                   {selectedRawItems.map((item, i) => {
                     const base = Number(item.total || 0);
-                    const total = base + base * (Number(item.gst_rate || 0) / 100);
+                    const total =
+                      base +
+                      base *
+                        ((Number(item.gst_rate || 0) + Number(item.igst_rate || 0)) / 100);
 
                     return (
                       <tr key={i}>
@@ -300,6 +300,7 @@ function PurchaseReports() {
                         <td>{item.quantity}</td>
                         <td>₹{Number(item.price || 0).toFixed(2)}</td>
                         <td>{Number(item.gst_rate || 0).toFixed(2)}%</td>
+                        <td>{Number(item.igst_rate || 0).toFixed(2)}%</td>
                         <td>₹{base.toFixed(2)}</td>
                         <td>₹{total.toFixed(2)}</td>
                       </tr>

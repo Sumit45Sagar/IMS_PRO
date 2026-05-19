@@ -15,17 +15,24 @@ function Purchase() {
   const [selectedPurchaseId, setSelectedPurchaseId] = useState(null);
   const [selectedPurchaseItems, setSelectedPurchaseItems] = useState([]);
   const [showPurchaseModal, setShowPurchaseModal] = useState(false);
+  const [stockDrafts, setStockDrafts] = useState({});
+  const [newMaterialForm, setNewMaterialForm] = useState({
+    name: "",
+    category: "",
+    unit: "",
+  });
   const [materialForm, setMaterialForm] = useState({
     name: "",
     category: "",
     unit: "",
-    gst_rate: "",
   });
 
   const [item, setItem] = useState({
     materialId: "",
     quantity: "",
     price: "",
+    gst_rate: "",
+    igst_rate: "",
   });
 
   const fetchMaterials = async () => {
@@ -55,25 +62,54 @@ function Purchase() {
     return true;
   };
 
-  const validateMaterialForm = () => {
-    if (!materialForm.name.trim()) {
+  const validateMaterialInput = (form, editingId = null) => {
+    if (!form.name.trim()) {
       return "Raw material name is required";
     }
 
-    const unit = normalizeUnit(materialForm.unit);
+    const duplicate = materials.find((m) => {
+      if (editingId && m.id === editingId) {
+        return false;
+      }
+
+      return (
+        m.name.trim().toLowerCase() === form.name.trim().toLowerCase() &&
+        String(m.category || "").trim().toLowerCase() ===
+          form.category.trim().toLowerCase()
+      );
+    });
+
+    if (duplicate) {
+      return "Raw material with same name and category already exists";
+    }
+
+    const unit = normalizeUnit(form.unit);
     if (!unit) return "Unit is required";
     if (!ALLOWED_UNITS.includes(unit)) {
       return `Unit must be one of: ${ALLOWED_UNITS.join(", ")}`;
     }
 
-    if (materialForm.gst_rate !== "") {
-      const gst = Number(materialForm.gst_rate);
-      if (Number.isNaN(gst) || gst < 0 || gst > 100) {
-        return "GST must be between 0 and 100";
-      }
+    return "";
+  };
+
+  const addRawMaterial = async () => {
+    const validationError = validateMaterialInput(newMaterialForm);
+    if (validationError) {
+      return alert(validationError);
     }
 
-    return "";
+    try {
+      await window.api.addRawMaterial({
+        name: newMaterialForm.name.trim(),
+        category: newMaterialForm.category.trim(),
+        unit: normalizeUnit(newMaterialForm.unit),
+      });
+      setNewMaterialForm({ name: "", category: "", unit: "" });
+      await fetchMaterials();
+      alert("Raw material added");
+    } catch (err) {
+      alert(err);
+    }
   };
 
   const addToCart = () => {
@@ -83,9 +119,19 @@ function Purchase() {
 
     const quantity = Number(item.quantity);
     const price = Number(item.price);
+    const gstRate = item.gst_rate === "" ? 0 : Number(item.gst_rate);
+    const igstRate = item.igst_rate === "" ? 0 : Number(item.igst_rate);
 
     if (!quantity || quantity <= 0 || Number.isNaN(price) || price < 0) {
       return alert("Enter valid quantity and rate");
+    }
+
+    if (Number.isNaN(gstRate) || gstRate < 0 || gstRate > 100) {
+      return alert("GST must be between 0 and 100");
+    }
+
+    if (Number.isNaN(igstRate) || igstRate < 0 || igstRate > 100) {
+      return alert("IGST must be between 0 and 100");
     }
 
     const material = materials.find((m) => m.id === parseInt(item.materialId));
@@ -107,6 +153,8 @@ function Purchase() {
                 ...c,
                 quantity: Number(c.quantity) + quantity,
                 price,
+                gst_rate: gstRate,
+                igst_rate: igstRate,
               }
             : c,
         ),
@@ -118,18 +166,19 @@ function Purchase() {
           material_id: parseInt(item.materialId),
           quantity,
           price,
-          gst_rate: Number(material.gst_rate || 0),
+          gst_rate: gstRate,
+          igst_rate: igstRate,
           name: material.name,
           unit: material.unit || "",
         },
       ]);
     }
 
-    setItem({ materialId: "", quantity: "", price: "" });
+    setItem({ materialId: "", quantity: "", price: "", gst_rate: "", igst_rate: "" });
   };
 
-  const addRawMaterial = async () => {
-    const validationError = validateMaterialForm();
+  const saveMaterialEdit = async () => {
+    const validationError = validateMaterialInput(materialForm, editingMaterialId);
     if (validationError) {
       return alert(validationError);
     }
@@ -139,27 +188,39 @@ function Purchase() {
         name: materialForm.name.trim(),
         category: materialForm.category.trim(),
         unit: normalizeUnit(materialForm.unit),
-        gst_rate: materialForm.gst_rate === "" ? 0 : Number(materialForm.gst_rate),
       };
 
-      if (editingMaterialId) {
-        await window.api.updateRawMaterial({
+      if (!editingMaterialId) {
+        return alert("Select a row to edit first");
+      }
+
+      const stockRawValue = stockDrafts[editingMaterialId];
+      const stockQuantity =
+        stockRawValue === undefined ? null : Number(stockRawValue);
+
+      if (
+        stockRawValue !== undefined &&
+        (Number.isNaN(stockQuantity) || stockQuantity < 0)
+      ) {
+        return alert("Stock must be zero or positive");
+      }
+
+      await window.api.updateRawMaterial({
+        id: editingMaterialId,
+        ...payload,
+      });
+
+      if (stockQuantity !== null) {
+        await window.api.updateRawMaterialStock({
           id: editingMaterialId,
-          ...payload,
+          quantity: stockQuantity,
         });
-      } else {
-        await window.api.addRawMaterial(payload);
       }
 
       setEditingMaterialId(null);
-      setMaterialForm({ name: "", category: "", unit: "", gst_rate: "" });
+      setMaterialForm({ name: "", category: "", unit: "" });
       await fetchMaterials();
-
-      if (editingMaterialId) {
-        alert("Raw material updated");
-      } else {
-        alert("Raw material added");
-      }
+      alert("Raw material updated");
     } catch (err) {
       alert(err);
     }
@@ -167,17 +228,20 @@ function Purchase() {
 
   const startMaterialEdit = (material) => {
     setEditingMaterialId(material.id);
+    setStockDrafts((prev) => ({
+      ...prev,
+      [material.id]: String(Number(material.quantity || 0)),
+    }));
     setMaterialForm({
       name: material.name || "",
       category: material.category || "",
       unit: material.unit || "",
-      gst_rate: material.gst_rate ?? "",
     });
   };
 
   const cancelMaterialEdit = () => {
     setEditingMaterialId(null);
-    setMaterialForm({ name: "", category: "", unit: "", gst_rate: "" });
+    setMaterialForm({ name: "", category: "", unit: "" });
   };
 
   const deleteMaterial = async (id) => {
@@ -192,6 +256,13 @@ function Purchase() {
     } catch (err) {
       alert(err);
     }
+  };
+
+  const handleStockDraftChange = (materialId, value) => {
+    setStockDrafts((prev) => ({
+      ...prev,
+      [materialId]: value,
+    }));
   };
 
   const openPurchaseItems = async (purchaseId) => {
@@ -213,6 +284,7 @@ function Purchase() {
     const quantity = Number(row.quantity);
     const price = Number(row.price);
     const gstRate = Number(row.gst_rate || 0);
+    const igstRate = Number(row.igst_rate || 0);
 
     if (!validateQuantityByUnit(quantity, row.unit)) {
       return alert(`Quantity is invalid for unit ${row.unit || "-"}`);
@@ -226,12 +298,17 @@ function Purchase() {
       return alert("GST must be between 0 and 100");
     }
 
+    if (Number.isNaN(igstRate) || igstRate < 0 || igstRate > 100) {
+      return alert("IGST must be between 0 and 100");
+    }
+
     try {
       await window.api.updateRawPurchaseItem({
         id: row.id,
         quantity,
         price,
         gst_rate: gstRate,
+        igst_rate: igstRate,
       });
 
       const items = await window.api.getRawPurchaseItems(selectedPurchaseId);
@@ -293,6 +370,14 @@ function Purchase() {
     0,
   );
 
+  const totalTax = cart.reduce((sum, c) => {
+    const base = Number(c.quantity) * Number(c.price);
+    const taxRate = Number(c.gst_rate || 0) + Number(c.igst_rate || 0);
+    return sum + base * (taxRate / 100);
+  }, 0);
+
+  const grandTotal = totalAmount + totalTax;
+
   return (
     <div>
       <div className="page-head">
@@ -306,52 +391,37 @@ function Purchase() {
       </div>
 
       <div className="card" style={{ marginBottom: 14 }}>
-        <h3>{editingMaterialId ? "Edit Raw Material" : "Add Raw Material"}</h3>
-        <div className="form-grid">
+        <h3>Add Raw Material</h3>
+        <div className="form-grid" style={{ marginBottom: 12 }}>
           <input
             className="input"
             placeholder="Raw Material Name"
-            value={materialForm.name}
+            value={newMaterialForm.name}
             onChange={(e) =>
-              setMaterialForm({ ...materialForm, name: e.target.value })
+              setNewMaterialForm({ ...newMaterialForm, name: e.target.value })
             }
           />
           <input
             className="input"
             placeholder="Category"
-            value={materialForm.category}
+            value={newMaterialForm.category}
             onChange={(e) =>
-              setMaterialForm({ ...materialForm, category: e.target.value })
+              setNewMaterialForm({ ...newMaterialForm, category: e.target.value })
             }
           />
           <input
             className="input"
             placeholder="Unit (kg, g, ltr, ml, pcs, box, bag, mtr)"
-            value={materialForm.unit}
+            value={newMaterialForm.unit}
             onChange={(e) =>
-              setMaterialForm({ ...materialForm, unit: e.target.value })
-            }
-          />
-          <input
-            className="input"
-            placeholder="GST %"
-            type="number"
-            min="0"
-            max="100"
-            value={materialForm.gst_rate}
-            onChange={(e) =>
-              setMaterialForm({ ...materialForm, gst_rate: e.target.value })
+              setNewMaterialForm({ ...newMaterialForm, unit: e.target.value })
             }
           />
           <button className="btn" onClick={addRawMaterial}>
-            {editingMaterialId ? "Update Material" : "Add Raw Material"}
+            Add Raw Material
           </button>
-          {editingMaterialId && (
-            <button className="btn btn-secondary" onClick={cancelMaterialEdit}>
-              Cancel Edit
-            </button>
-          )}
         </div>
+
       </div>
 
       <div className="card" style={{ marginBottom: 14 }}>
@@ -363,41 +433,109 @@ function Purchase() {
                 <th>Name</th>
                 <th>Category</th>
                 <th>Unit</th>
-                <th>GST %</th>
-                <th>Stock</th>
-                <th>Action</th>
+                <th className="num-col">Stock</th>
+                <th className="actions-col">Action</th>
               </tr>
             </thead>
             <tbody>
               {materials.length === 0 ? (
                 <tr>
-                  <td colSpan="6" className="empty">
+                  <td colSpan="5" className="empty">
                     No raw materials yet
                   </td>
                 </tr>
               ) : (
-                materials.map((m) => (
-                  <tr key={m.id}>
-                    <td>{m.name}</td>
-                    <td>{m.category || "-"}</td>
-                    <td>{m.unit || "-"}</td>
-                    <td>{Number(m.gst_rate || 0).toFixed(2)}</td>
-                    <td>{Number(m.quantity || 0)}</td>
-                    <td>
-                      <div className="action-row">
-                        <button className="btn" onClick={() => startMaterialEdit(m)}>
-                          Edit
-                        </button>
-                        <button
-                          className="btn btn-danger"
-                          onClick={() => deleteMaterial(m.id)}
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                materials.map((m) => {
+                  const isEditingRow = editingMaterialId === m.id;
+
+                  return (
+                    <tr key={m.id}>
+                      <td>
+                        <input
+                          className="input"
+                          value={isEditingRow ? materialForm.name : m.name}
+                          onChange={(e) =>
+                            setMaterialForm({ ...materialForm, name: e.target.value })
+                          }
+                          readOnly={!isEditingRow}
+                          style={{ opacity: isEditingRow ? 1 : 0.75 }}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          className="input"
+                          value={isEditingRow ? materialForm.category : (m.category || "")}
+                          onChange={(e) =>
+                            setMaterialForm({ ...materialForm, category: e.target.value })
+                          }
+                          readOnly={!isEditingRow}
+                          style={{ opacity: isEditingRow ? 1 : 0.75 }}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          className="input"
+                          value={isEditingRow ? materialForm.unit : (m.unit || "")}
+                          onChange={(e) =>
+                            setMaterialForm({ ...materialForm, unit: e.target.value })
+                          }
+                          readOnly={!isEditingRow}
+                          style={{ opacity: isEditingRow ? 1 : 0.75 }}
+                        />
+                      </td>
+                      <td className="num-col">
+                        <div className="action-row action-row-compact">
+                          <input
+                            className="input"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={stockDrafts[m.id] ?? String(Number(m.quantity || 0))}
+                            onChange={(e) =>
+                              handleStockDraftChange(m.id, e.target.value)
+                            }
+                            readOnly={!isEditingRow}
+                            style={{
+                              maxWidth: 96,
+                              textAlign: "center",
+                              padding: "8px 10px",
+                              opacity: isEditingRow ? 1 : 0.75,
+                            }}
+                          />
+                        </div>
+                      </td>
+                      <td className="actions-cell">
+                        <div className="action-row">
+                          {isEditingRow ? (
+                            <button className="btn" onClick={saveMaterialEdit}>
+                              Save
+                            </button>
+                          ) : (
+                            <button className="btn" onClick={() => startMaterialEdit(m)}>
+                              Edit
+                            </button>
+                          )}
+                          {isEditingRow && (
+                            <button
+                              className="btn btn-secondary"
+                              onClick={cancelMaterialEdit}
+                            >
+                              Cancel
+                            </button>
+                          )}
+                          {!isEditingRow && (
+                            <button
+                              className="btn btn-danger"
+                              onClick={() => deleteMaterial(m.id)}
+                            >
+                              Delete
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -454,6 +592,28 @@ function Purchase() {
             onChange={(e) => setItem({ ...item, price: e.target.value })}
           />
 
+          <input
+            className="input"
+            placeholder="GST %"
+            type="number"
+            min="0"
+            max="100"
+            step="0.01"
+            value={item.gst_rate}
+            onChange={(e) => setItem({ ...item, gst_rate: e.target.value })}
+          />
+
+          <input
+            className="input"
+            placeholder="IGST %"
+            type="number"
+            min="0"
+            max="100"
+            step="0.01"
+            value={item.igst_rate}
+            onChange={(e) => setItem({ ...item, igst_rate: e.target.value })}
+          />
+
           <button className="btn" onClick={addToCart}>
             Add Item
           </button>
@@ -463,7 +623,7 @@ function Purchase() {
       <div className="card" style={{ marginTop: 14 }}>
         <div className="page-head" style={{ marginBottom: 10 }}>
           <h3>Raw Material Items</h3>
-          <span className="badge">Total: ₹{totalAmount.toFixed(2)}</span>
+          <span className="badge">Grand Total: ₹{grandTotal.toFixed(2)}</span>
         </div>
 
         <div className="table-wrap">
@@ -473,26 +633,37 @@ function Purchase() {
                 <th>Raw Material</th>
                 <th>Qty</th>
                 <th>Rate</th>
-                <th>Total</th>
+                <th>GST %</th>
+                <th>IGST %</th>
+                <th>Total (incl. Tax)</th>
                 <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {cart.length === 0 ? (
                 <tr>
-                  <td colSpan="5" className="empty">
+                  <td colSpan="7" className="empty">
                     No items added yet
                   </td>
                 </tr>
               ) : (
                 cart.map((c, i) => (
                   <tr key={i}>
+                    {(() => {
+                      const base = Number(c.quantity) * Number(c.price);
+                      const taxRate = Number(c.gst_rate || 0) + Number(c.igst_rate || 0);
+                      const totalWithTax = base + base * (taxRate / 100);
+
+                      return (
+                        <>
                     <td>{c.name}</td>
                     <td>
                       {c.quantity} {c.unit || ""}
                     </td>
                     <td>₹{Number(c.price).toFixed(2)}</td>
-                    <td>₹{(Number(c.quantity) * Number(c.price)).toFixed(2)}</td>
+                    <td>{Number(c.gst_rate || 0).toFixed(2)}</td>
+                    <td>{Number(c.igst_rate || 0).toFixed(2)}</td>
+                    <td>₹{totalWithTax.toFixed(2)}</td>
                     <td>
                       <button
                         className="btn btn-danger"
@@ -501,6 +672,9 @@ function Purchase() {
                         Remove
                       </button>
                     </td>
+                        </>
+                      );
+                    })()}
                   </tr>
                 ))
               )}
@@ -582,7 +756,8 @@ function Purchase() {
                     <th>Qty</th>
                     <th>Rate</th>
                     <th>GST %</th>
-                    <th>Total</th>
+                    <th>IGST %</th>
+                    <th>Total (incl. Tax)</th>
                     <th>Action</th>
                   </tr>
                 </thead>
@@ -630,8 +805,25 @@ function Purchase() {
                         />
                       </td>
                       <td>
-                        ₹
-                        {(Number(row.quantity || 0) * Number(row.price || 0)).toFixed(2)}
+                        <input
+                          className="input"
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.01"
+                          value={row.igst_rate}
+                          onChange={(e) =>
+                            handlePurchaseItemFieldChange(row.id, "igst_rate", e.target.value)
+                          }
+                        />
+                      </td>
+                      <td>
+                        {(() => {
+                          const base = Number(row.quantity || 0) * Number(row.price || 0);
+                          const taxRate =
+                            Number(row.gst_rate || 0) + Number(row.igst_rate || 0);
+                          return `₹${(base + base * (taxRate / 100)).toFixed(2)}`;
+                        })()}
                       </td>
                       <td>
                         <button className="btn" onClick={() => savePurchaseItemEdit(row)}>

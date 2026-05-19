@@ -49,7 +49,12 @@ function initDB() {
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT,
     phone TEXT,
-    address TEXT
+        address TEXT,
+        address_line1 TEXT,
+        address_line2 TEXT,
+        state TEXT,
+        code TEXT,
+        gstin TEXT
   )
 `);
 
@@ -57,6 +62,10 @@ function initDB() {
   CREATE TABLE IF NOT EXISTS sales (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     customer_id INTEGER,
+    transport_mode TEXT,
+    vehicle_no TEXT,
+    place_of_supply TEXT,
+    date_of_supply TEXT,
     date DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY(customer_id) REFERENCES customers(id)
   )
@@ -124,6 +133,7 @@ db.run(`
     quantity REAL,
     price REAL,
     gst_rate REAL,
+    igst_rate REAL DEFAULT 0,
     total REAL,
     FOREIGN KEY(raw_purchase_id) REFERENCES raw_purchases(id),
     FOREIGN KEY(material_id) REFERENCES raw_materials(id)
@@ -136,6 +146,22 @@ db.run(`
     ensureColumn("sale_items", "cgst", "REAL DEFAULT 0");
     ensureColumn("sale_items", "sgst", "REAL DEFAULT 0");
     ensureColumn("sale_items", "total_with_tax", "REAL DEFAULT 0");
+
+    // Backward-compatible migration: richer customer details.
+    ensureColumn("customers", "address_line1", "TEXT");
+    ensureColumn("customers", "address_line2", "TEXT");
+    ensureColumn("customers", "state", "TEXT");
+    ensureColumn("customers", "code", "TEXT");
+    ensureColumn("customers", "gstin", "TEXT");
+
+    // Backward-compatible migration: IGST support for raw purchase items.
+    ensureColumn("raw_purchase_items", "igst_rate", "REAL DEFAULT 0");
+
+    // Backward-compatible migration: transport details in sales.
+    ensureColumn("sales", "transport_mode", "TEXT");
+    ensureColumn("sales", "vehicle_no", "TEXT");
+    ensureColumn("sales", "place_of_supply", "TEXT");
+    ensureColumn("sales", "date_of_supply", "TEXT");
 
     db.run(`
   CREATE TABLE IF NOT EXISTS users (

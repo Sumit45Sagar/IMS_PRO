@@ -11,6 +11,7 @@ function Products() {
 
   const [products, setProducts] = useState([]);
   const [search, setSearch] = useState("");
+  const [editingId, setEditingId] = useState(null);
   const [stockData, setStockData] = useState({
     productId: null,
     type: "",
@@ -31,8 +32,82 @@ function Products() {
       return alert("Fill all fields");
     }
 
-    await window.api.addProduct(product);
-    fetchProducts();
+    const duplicate = products.find(
+      (p) => p.name.trim().toLowerCase() === product.name.trim().toLowerCase(),
+    );
+
+    if (duplicate) {
+      return alert("Product with same name already exists");
+    }
+
+    try {
+      await window.api.addProduct({
+        ...product,
+        name: product.name.trim(),
+      });
+      setProduct({ name: "", category: "", price: "", quantity: "", gst_rate: "" });
+      fetchProducts();
+    } catch (err) {
+      alert(err?.message || String(err) || "Failed to add product");
+    }
+  };
+
+  const startEdit = (selectedProduct) => {
+    setEditingId(selectedProduct.id);
+    setProduct({
+      name: selectedProduct.name || "",
+      category: selectedProduct.category || "",
+      price: selectedProduct.price || "",
+      quantity: selectedProduct.quantity || "",
+      gst_rate: selectedProduct.gst_rate || "",
+    });
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setProduct({ name: "", category: "", price: "", quantity: "", gst_rate: "" });
+  };
+
+  const handleUpdate = async () => {
+    if (!product.name || !product.price || !product.quantity) {
+      return alert("Fill all fields");
+    }
+
+    const duplicate = products.find(
+      (p) =>
+        p.id !== editingId &&
+        p.name.trim().toLowerCase() === product.name.trim().toLowerCase(),
+    );
+
+    if (duplicate) {
+      return alert("Product with same name already exists");
+    }
+
+    try {
+      await window.api.updateProduct({
+        id: editingId,
+        ...product,
+        name: product.name.trim(),
+      });
+      cancelEdit();
+      fetchProducts();
+    } catch (err) {
+      alert(err?.message || String(err) || "Failed to update product");
+    }
+  };
+
+  const handleDelete = async (id, name) => {
+    if (!window.confirm(`Delete product "${name}"?`)) return;
+
+    try {
+      await window.api.deleteProduct(id);
+      if (editingId === id) {
+        cancelEdit();
+      }
+      fetchProducts();
+    } catch (err) {
+      alert(err?.message || String(err) || "Failed to delete product");
+    }
   };
 
   const submitStock = async () => {
@@ -40,15 +115,25 @@ function Products() {
 
     if (!qty || qty <= 0) return alert("Invalid quantity");
 
-    await window.api.updateStock({
-      product_id: stockData.productId,
-      type: stockData.type,
-      quantity: qty,
-    });
+    try {
+      await window.api.updateStock({
+        product_id: stockData.productId,
+        type: stockData.type,
+        quantity: qty,
+      });
 
-    setStockData({ productId: null, type: "", quantity: "" });
-    fetchProducts();
+      setStockData({ productId: null, type: "", quantity: "" });
+      fetchProducts();
+    } catch (err) {
+      alert(err?.message || String(err) || "Stock update failed");
+    }
   };
+
+  const filteredProducts = products.filter((p) =>
+    p.name.toLowerCase().includes(search.toLowerCase()),
+  );
+
+  const isEditing = editingId !== null;
 
   useEffect(() => {
     fetchProducts();
@@ -67,7 +152,7 @@ function Products() {
       </div>
 
       <div className="card">
-        <h3>Add Product</h3>
+        <h3>{isEditing ? "Edit Product" : "Add Product"}</h3>
         <div className="form-grid">
           <input
             className="input"
@@ -107,9 +192,20 @@ function Products() {
             value={product.gst_rate}
             onChange={handleChange}
           />
-          <button className="btn" onClick={handleSubmit}>
-            Add Product
-          </button>
+          {isEditing ? (
+            <>
+              <button className="btn" onClick={handleUpdate}>
+                Update Product
+              </button>
+              <button className="btn btn-secondary" onClick={cancelEdit}>
+                Cancel
+              </button>
+            </>
+          ) : (
+            <button className="btn" onClick={handleSubmit}>
+              Add Product
+            </button>
+          )}
         </div>
       </div>
 
@@ -129,56 +225,74 @@ function Products() {
               <tr>
                 <th>Name</th>
                 <th>Category</th>
-                <th>Price</th>
-                <th>Qty</th>
-                <th>GST %</th>
-                <th>Actions</th>
+                <th className="num-col">Price</th>
+                <th className="num-col">Qty</th>
+                <th className="num-col">GST %</th>
+                <th className="actions-col">Actions</th>
               </tr>
             </thead>
 
             <tbody>
-              {products
-                .filter((p) =>
-                  p.name.toLowerCase().includes(search.toLowerCase()),
-                )
-                .map((p) => (
-                  <tr key={p.id}>
-                    <td>{p.name}</td>
-                    <td>{p.category || "-"}</td>
-                    <td>₹{p.price}</td>
-                    <td>{p.quantity}</td>
-                    <td>{p.gst_rate || "-"}</td>
-                    <td>
-                      <div className="action-row">
-                        <button
-                          className="btn"
-                          onClick={() =>
-                            setStockData({
-                              productId: p.id,
-                              type: "IN",
-                              quantity: "",
-                            })
-                          }
-                        >
-                          + Add
-                        </button>
+              {filteredProducts.map((p) => (
+                <tr key={p.id}>
+                  <td>{p.name}</td>
+                  <td>{p.category || "-"}</td>
+                  <td className="num-col">₹{p.price}</td>
+                  <td className="num-col">{p.quantity}</td>
+                  <td className="num-col">{p.gst_rate || "-"}</td>
+                  <td className="actions-cell">
+                    <div className="action-row action-row-compact">
+                      <button
+                        className="btn btn-icon btn-icon-in"
+                        title="Add stock"
+                        aria-label="Add stock"
+                        onClick={() =>
+                          setStockData({
+                            productId: p.id,
+                            type: "IN",
+                            quantity: "",
+                          })
+                        }
+                      >
+                        +
+                      </button>
 
-                        <button
-                          className="btn btn-secondary"
-                          onClick={() =>
-                            setStockData({
-                              productId: p.id,
-                              type: "OUT",
-                              quantity: "",
-                            })
-                          }
-                        >
-                          - Remove
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      <button
+                        className="btn btn-secondary btn-icon btn-icon-out"
+                        title="Remove stock"
+                        aria-label="Remove stock"
+                        onClick={() =>
+                          setStockData({
+                            productId: p.id,
+                            type: "OUT",
+                            quantity: "",
+                          })
+                        }
+                      >
+                        -
+                      </button>
+
+                      <button
+                        className="btn btn-icon btn-icon-edit"
+                        title="Edit product"
+                        aria-label="Edit product"
+                        onClick={() => startEdit(p)}
+                      >
+                        ✎
+                      </button>
+
+                      <button
+                        className="btn btn-secondary btn-icon btn-icon-delete"
+                        title="Delete product"
+                        aria-label="Delete product"
+                        onClick={() => handleDelete(p.id, p.name)}
+                      >
+                        🗑
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
